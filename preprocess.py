@@ -1,76 +1,106 @@
-import os, json
+"""Convert sign videos into 30-frame pose sequences for train.py."""
+
+import json
+from pathlib import Path
+
 import cv2
-import numpy as np
 import mediapipe as mp
+import numpy as np
+from mediapipe.tasks import python
+from mediapipe.tasks.python import vision
 
-WINDOW = 30
-INCLUDE_FACE = True  # True => 1629 features, False => 225
 
-def sliding_windows(frames, window=30):
-    T, F = frames.shape
-    if T < window:
-        return np.empty((0, window, F), dtype=np.float32)
-    return np.stack([frames[i:i+window] for i in range(T-window+1)], axis=0)
+DATASET_DIR = Path("Dataset/Dataset - MP - VID")
+POSE_MODEL = Path("models/pose_landmarker_lite.task")
+WINDOW_SIZE = 30
+VIDEO_EXTENSIONS = {".mp4", ".mov", ".avi", ".mkv", ".webm"}
 
-def build_from_videos(dataset_dir="dataset"):
-    labels = sorted([d for d in os.listdir(dataset_dir) if os.path.isdir(os.path.join(dataset_dir, d))])
-    label_map = {name: i for i, name in enumerate(labels)}
 
-    X_list, y_list = [], []
+def extract_pose(frame, landmarker):
+    rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+    image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
+    result = landmarker.detect(image)
+    if not result.pose_landmarks:
+        return None
 
-    mp_holistic = mp.solutions.holistic
+    values = []
+    for landmark in result.pose_landmarks[0]:
+        values.extend([landmark.x, landmark.y, landmark.z])
+    return values if len(values) == 99 else None
 
-    with mp_holistic.Holistic(
-            static_image_mode=False,
-            model_complexity=1,
-            refine_face_landmarks=True,
-            min_detection_confidence=0.5,
-            min_tracking_confidence=0.5
-    ) as holistic:
-        for label in labels:
-            folder = os.path.join(dataset_dir, label)
-            for fname in os.listdir(folder):
-                if not fname.lower().endswith((".mp4", ".mov", ".avi", ".mkv")):
-                    continue
 
-                path = os.path.join(folder, fname)
-                cap = cv2.VideoCapture(path)
-                feats = []
+def main():
+    if not DATASET_DIR.exists():
+        raise FileNotFoundError(f"Dataset folder not found: {DATASET_DIR}")
+    if not POSE_MODEL.exists():
+        raise FileNotFoundError(
+            f"Pose model not found: {POSE_MODEL}. "
+            "Download a compatible pose_landmarker_lite.task file and place it there."
+        )
 
-                while True:
-                    ok, frame = cap.read()
-                    if not ok:
-                        break
-                    frame_rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-                    results = holistic.process(frame_rgb)
+    videos = sorted(
+        path for path in DATASET_DIR.rglob("*")
+        if path.is_file() and path.suffix.lower() in VIDEO_EXTENSIONS
+    )
+    if not videos:
+        raise ValueError(f"No videos found under: {DATASET_DIR}")
 
-                    feats.append(extract_holistic_xyz(results, include_face=INCLUDE_FACE))
+    labels = sorted({video.parent.name for video in videos})
+    label_to_id = {label: index for index, label in enumerate(labels)}
+    windows, targets = [], []
 
-                cap.release()
+    options = vision.PoseLandmarkerOptions(
+        base_options=python.BaseOptions(model_asset_path=str(POSE_MODEL)),
+        running_mode=vision.RunningMode.IMAGE,
+        num_poses=1,
+        min_pose_detection_confidence=0.5,
+        min_pose_presence_confidence=0.5,
+        min_tracking_confidence=0.5,
+    )
 
-                frames = np.stack(feats, axis=0)  # (T, F)
-                Xw = sliding_windows(frames, WINDOW)
-                if len(Xw) == 0:
-                    print("Skipping (too short):", path)
-                    continue
+    with vision.PoseLandmarker.create_from_options(options) as landmarker:
+        for video_path in videos:
+            cap = cv2.VideoCapture(str(video_path))
+            frames = []
+            last_features = [0.0] * 99
+            while True:
+                ok, frame = cap.read()
+                if not ok:
+                    break
+                features = extract_pose(frame, landmarker)
+                # Keep the video timeline intact when a frame is missed.
+                # Reusing the previous landmarks is less disruptive than
+                # removing the frame and making the sequence shorter.
+                if features is not None:
+                    last_features = features
+                frames.append(last_features)
+            cap.release()
 
-                X_list.append(Xw)
-                y_list.append(np.full((len(Xw),), label_map[label], dtype=np.int64))
+            count = len(frames) - WINDOW_SIZE + 1
+            if count <= 0:
+                print(f"Skipped: {video_path}")
+                continue
 
-    X = np.concatenate(X_list, axis=0)
-    y = np.concatenate(y_list, axis=0)
+            windows.extend(frames[start:start + WINDOW_SIZE] for start in range(count))
+            targets.extend([label_to_id[video_path.parent.name]] * count)
+            print(f"Processed: {video_path}")
 
-    # Shuffle
-    idx = np.random.permutation(len(X))
-    X, y = X[idx], y[idx]
+    if not windows:
+        raise ValueError("No usable pose sequences were created")
+
+    order = np.random.default_rng(42).permutation(len(windows))
+    X = np.asarray(windows, dtype=np.float32)[order]
+    y = np.asarray(targets, dtype=np.int64)[order]
 
     np.save("X_data.npy", X)
     np.save("y_data.npy", y)
-    with open("labels.json", "w") as f:
-        json.dump(label_map, f, indent=2)
+    with open("labels.json", "w", encoding="utf-8") as file:
+        json.dump({str(i): label for label, i in label_to_id.items()}, file, indent=2)
 
-    print("Saved X:", X.shape, " y:", y.shape)
-    print("labels:", label_map)
+    print(f"Saved X_data.npy: {X.shape}")
+    print(f"Saved y_data.npy: {y.shape}")
+    print(f"Saved labels.json: {len(labels)} labels")
+
 
 if __name__ == "__main__":
-    build_from_videos("dataset")
+    main()
