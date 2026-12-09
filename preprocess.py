@@ -19,6 +19,7 @@ HAND_MODEL = Path("models/hand_landmarker.task")
 WINDOW_SIZE = 30
 VIDEOS_PER_CLASS = 40
 MAX_CLASSES = 10
+LANDMARK_FEATURES = 225
 VIDEO_EXTENSIONS = {".mp4", ".mov", ".avi", ".mkv", ".webm"}
 
 
@@ -51,6 +52,49 @@ def extract_features(frame, pose_landmarker, hand_landmarker):
             right_hand = values
 
     return pose_values + left_hand + right_hand
+
+
+def add_motion_features(sequence):
+    """Append frame-to-frame landmark movement to each frame."""
+    values = np.asarray(sequence, dtype=np.float32)
+    movement = np.zeros_like(values)
+    movement[1:] = values[1:] - values[:-1]
+    return np.concatenate([values, movement], axis=1)
+
+
+def normalize_features(sequence):
+    """Make pose and hand coordinates independent of position and scale."""
+    values = np.asarray(sequence, dtype=np.float32).reshape(-1, LANDMARK_FEATURES)
+
+    pose = values[:, :99].reshape(-1, 33, 3)
+    left_hand = values[:, 99:162].reshape(-1, 21, 3)
+    right_hand = values[:, 162:225].reshape(-1, 21, 3)
+
+    # Center the body at the midpoint of the hips and scale by shoulder width.
+    hip_center = (pose[:, 23] + pose[:, 24]) / 2.0
+    pose = pose - hip_center[:, None, :]
+    shoulder_width = np.linalg.norm(pose[:, 11] - pose[:, 12], axis=1)
+    shoulder_width = np.where(shoulder_width < 1e-6, 1.0, shoulder_width)
+    pose = pose / shoulder_width[:, None, None]
+
+    def normalize_hand(hand):
+        present = np.linalg.norm(hand, axis=(1, 2)) > 1e-6
+        wrist = hand[:, 0:1, :]
+        hand = hand - wrist
+        palm_size = np.linalg.norm(hand[:, 9], axis=1)
+        palm_size = np.where(palm_size < 1e-6, 1.0, palm_size)
+        hand = hand / palm_size[:, None, None]
+        hand[~present] = 0.0
+        return hand
+
+    left_hand = normalize_hand(left_hand)
+    right_hand = normalize_hand(right_hand)
+
+    return np.concatenate([
+        pose.reshape(-1, 99),
+        left_hand.reshape(-1, 63),
+        right_hand.reshape(-1, 63),
+    ], axis=1)
 
 
 def main():
@@ -158,7 +202,8 @@ def main():
                 indices = np.linspace(0, len(frames) - 1, WINDOW_SIZE).astype(int)
                 sequence = [frames[index] for index in indices]
 
-            sequences.append(sequence)
+            normalized = normalize_features(sequence)
+            sequences.append(add_motion_features(normalized))
             targets.append(label_to_id[video_path.parent.name])
             print(f"Processed: {video_path}")
 
@@ -175,6 +220,7 @@ def main():
         json.dump({str(i): label for label, i in label_to_id.items()}, file, indent=2)
 
     print(f"Saved X_data.npy: {X.shape}")
+    print(f"Features per frame: {X.shape[2]} (landmarks + motion)")
     print(f"Saved y_data.npy: {y.shape}")
     print(f"Saved labels.json: {len(labels)} labels")
 
