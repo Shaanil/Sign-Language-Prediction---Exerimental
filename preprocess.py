@@ -13,6 +13,8 @@ from mediapipe.tasks.python import vision
 DATASET_DIR = Path("Dataset/Dataset - MP - VID")
 POSE_MODEL = Path("models/pose_landmarker_lite.task")
 WINDOW_SIZE = 30
+VIDEOS_PER_CLASS = 20
+MAX_CLASSES = 10
 VIDEO_EXTENSIONS = {".mp4", ".mov", ".avi", ".mkv", ".webm"}
 
 
@@ -45,9 +47,35 @@ def main():
     if not videos:
         raise ValueError(f"No videos found under: {DATASET_DIR}")
 
+    videos_by_class = {}
+    for video in videos:
+        videos_by_class.setdefault(video.parent.name, []).append(video)
+
+    # Keep this experiment balanced and small: select the ten largest
+    # eligible classes, then use exactly twenty videos per class.
+    eligible_labels = [
+        label for label, class_videos in videos_by_class.items()
+        if len(class_videos) >= VIDEOS_PER_CLASS
+    ]
+    selected_labels = sorted(
+        eligible_labels,
+        key=lambda label: (-len(videos_by_class[label]), label),
+    )[:MAX_CLASSES]
+    videos = []
+    for label in selected_labels:
+        videos.extend(sorted(videos_by_class[label])[:VIDEOS_PER_CLASS])
+
     labels = sorted({video.parent.name for video in videos})
+    print(f"Classes retained: {len(labels)}")
+    print(f"Videos per retained class: {VIDEOS_PER_CLASS}")
+    print(f"Videos selected: {len(videos)}")
+    print(f"Eligible classes: {len(eligible_labels)}")
+
+    if not videos:
+        raise ValueError("No classes have enough videos for the selected limit")
+
     label_to_id = {label: index for index, label in enumerate(labels)}
-    windows, targets = [], []
+    sequences, targets = [], []
 
     options = vision.PoseLandmarkerOptions(
         base_options=python.BaseOptions(model_asset_path=str(POSE_MODEL)),
@@ -76,20 +104,31 @@ def main():
                 frames.append(last_features)
             cap.release()
 
-            count = len(frames) - WINDOW_SIZE + 1
-            if count <= 0:
+            if not frames:
                 print(f"Skipped: {video_path}")
                 continue
 
-            windows.extend(frames[start:start + WINDOW_SIZE] for start in range(count))
-            targets.extend([label_to_id[video_path.parent.name]] * count)
+            # Create exactly one sequence per video.
+            # Short videos are padded with their final frame; long videos
+            # are sampled evenly so no overlapping duplicate windows are made.
+            if len(frames) < WINDOW_SIZE:
+                frames.extend([frames[-1]] * (WINDOW_SIZE - len(frames)))
+                sequence = frames
+            elif len(frames) == WINDOW_SIZE:
+                sequence = frames
+            else:
+                indices = np.linspace(0, len(frames) - 1, WINDOW_SIZE).astype(int)
+                sequence = [frames[index] for index in indices]
+
+            sequences.append(sequence)
+            targets.append(label_to_id[video_path.parent.name])
             print(f"Processed: {video_path}")
 
-    if not windows:
+    if not sequences:
         raise ValueError("No usable pose sequences were created")
 
-    order = np.random.default_rng(42).permutation(len(windows))
-    X = np.asarray(windows, dtype=np.float32)[order]
+    order = np.random.default_rng(42).permutation(len(sequences))
+    X = np.asarray(sequences, dtype=np.float32)[order]
     y = np.asarray(targets, dtype=np.int64)[order]
 
     np.save("X_data.npy", X)
