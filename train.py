@@ -30,10 +30,9 @@ def main():
     y = to_categorical(y, num_classes=num_classes)
 
     # Split data
-    # With one-hot labels, stratification needs at least one validation
-    # sample for every class. Since the balanced dataset has five videos per
-    # class, reserve one sample per class for validation.
-    validation_samples = num_classes
+    # Use a real 80/20 split, while ensuring at least one validation sample
+    # exists for every class.
+    validation_samples = max(num_classes, int(np.ceil(len(X) * 0.2)))
     if validation_samples >= len(X):
         raise ValueError("Not enough samples for a stratified validation split")
 
