@@ -17,7 +17,7 @@ DATASET_DIR = Path("Dataset/Dataset - Original")
 POSE_MODEL = Path("models/pose_landmarker_lite.task")
 HAND_MODEL = Path("models/hand_landmarker.task")
 WINDOW_SIZE = 30
-VIDEOS_PER_CLASS = 30
+VIDEOS_PER_CLASS = 40
 MAX_CLASSES = 10
 VIDEO_EXTENSIONS = {".mp4", ".mov", ".avi", ".mkv", ".webm"}
 

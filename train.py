@@ -26,25 +26,27 @@ def main():
         label_map = json.load(f)
         num_classes = len(label_map)
 
-    # One-hot encode labels
-    y = to_categorical(y, num_classes=num_classes)
-
-    # Split data
-    # Use a real 80/20 split, while ensuring at least one validation sample
-    # exists for every class.
-    validation_samples = max(num_classes, int(np.ceil(len(X) * 0.2)))
-    if validation_samples >= len(X):
-        raise ValueError("Not enough samples for a stratified validation split")
-
-    X_train, X_test, y_train, y_test = train_test_split(
-        X,
-        y,
-        test_size=validation_samples,
-        random_state=42,
-        stratify=np.argmax(y, axis=1),
+    # Split by video into train, validation, and untouched test sets.
+    X_train, X_temp, y_train_ids, y_temp_ids = train_test_split(
+        X, y, test_size=0.30, random_state=42, stratify=y
     )
+    X_val, X_test, y_val_ids, y_test_ids = train_test_split(
+        X_temp, y_temp_ids, test_size=0.50, random_state=42, stratify=y_temp_ids
+    )
+
+    # Add small coordinate noise only to training data.
+    rng = np.random.default_rng(42)
+    noise = rng.normal(0.0, 0.005, size=X_train.shape).astype(np.float32)
+    X_train = np.concatenate([X_train, X_train + noise], axis=0)
+    y_train_ids = np.concatenate([y_train_ids, y_train_ids], axis=0)
+
+    y_train = to_categorical(y_train_ids, num_classes=num_classes)
+    y_val = to_categorical(y_val_ids, num_classes=num_classes)
+    y_test = to_categorical(y_test_ids, num_classes=num_classes)
+
     print(f"Training samples: {len(X_train)}")
-    print(f"Validation samples: {len(X_test)}")
+    print(f"Validation samples: {len(X_val)}")
+    print(f"Test samples: {len(X_test)}")
 
     # Build Model
     print("Building model...")
@@ -55,9 +57,9 @@ def main():
             activation='relu',
             input_shape=(X.shape[1], X.shape[2]),
         ),
-        Dropout(0.2),
+        Dropout(0.3),
         LSTM(128, return_sequences=True, activation='relu'),
-        Dropout(0.2),
+        Dropout(0.3),
         LSTM(64, return_sequences=False, activation='relu'),
         BatchNormalization(),
         Dense(64, activation='relu'),
@@ -74,7 +76,7 @@ def main():
         X_train, y_train,
         epochs=100,
         batch_size=32,
-        validation_data=(X_test, y_test),
+        validation_data=(X_val, y_val),
         callbacks=[
             tf.keras.callbacks.EarlyStopping(monitor='val_loss', patience=10, restore_best_weights=True)
         ]
@@ -83,6 +85,10 @@ def main():
     # Save model
     model.save(MODEL_NAME)
     print(f"Model saved to {MODEL_NAME}")
+
+    test_loss, test_accuracy = model.evaluate(X_test, y_test, verbose=0)
+    print(f"Final test loss: {test_loss:.4f}")
+    print(f"Final test accuracy: {test_accuracy:.4f}")
 
 if __name__ == "__main__":
     main()
