@@ -4,6 +4,9 @@ from tensorflow.keras.models import Sequential
 from tensorflow.keras.layers import LSTM, Dense, Dropout, BatchNormalization
 from tensorflow.keras.utils import to_categorical
 from sklearn.model_selection import train_test_split
+from sklearn.metrics import classification_report, confusion_matrix, ConfusionMatrixDisplay
+import matplotlib.pyplot as plt
+import pandas as pd
 import json
 import os
 
@@ -89,6 +92,40 @@ def main():
     test_loss, test_accuracy = model.evaluate(X_test, y_test, verbose=0)
     print(f"Final test loss: {test_loss:.4f}")
     print(f"Final test accuracy: {test_accuracy:.4f}")
+
+    # Detailed test-set diagnostics.
+    y_true = np.argmax(y_test, axis=1)
+    y_pred = np.argmax(model.predict(X_test, verbose=0), axis=1)
+    class_names = [label_map[str(i)] for i in range(num_classes)]
+
+    print("\nClassification report:")
+    print(classification_report(
+        y_true,
+        y_pred,
+        labels=np.arange(num_classes),
+        target_names=class_names,
+        zero_division=0,
+    ))
+
+    report = classification_report(
+        y_true,
+        y_pred,
+        labels=np.arange(num_classes),
+        target_names=class_names,
+        output_dict=True,
+        zero_division=0,
+    )
+    pd.DataFrame(report).transpose().to_csv("classification_report.csv")
+
+    matrix = confusion_matrix(y_true, y_pred, labels=np.arange(num_classes))
+    display = ConfusionMatrixDisplay(confusion_matrix=matrix, display_labels=class_names)
+    figure, axis = plt.subplots(figsize=(12, 12))
+    display.plot(ax=axis, xticks_rotation="vertical", colorbar=False)
+    axis.set_title("Test-set confusion matrix")
+    figure.tight_layout()
+    figure.savefig("confusion_matrix.png", dpi=200)
+    plt.close(figure)
+    print("Saved classification_report.csv and confusion_matrix.png")
 
 if __name__ == "__main__":
     main()
