@@ -185,3 +185,10 @@ Dataset/
 Dataset - MP - VID/
 Dataset - MP - CSV/
 Dataset - MP - CSV-HOLISTIC/
+
+# Local project memory and machine-specific analysis state
+.project-memory/
+.mplconfig/
+
+# macOS metadata
+.DS_Store

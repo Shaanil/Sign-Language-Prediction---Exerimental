@@ -257,7 +257,7 @@ This suggests that the next gains will likely come from better data quality, ric
 
 ### Confusion matrix
 
-<!-- Add confusion_matrix.png here when publishing the project. -->
+![Test-set confusion matrix](docs/images/confusion_matrix.png)
 
 ---
 
@@ -267,7 +267,7 @@ The system begins with original RGB videos and converts them into numerical land
 
 | Original video | Landmark representation |
 |---|---|
-| <!-- Add original-video image here. --> | <!-- Add landmark-video image here. --> |
+| <!-- Add original-video image here. --> | ![Camera and landmark representation](docs/images/camera_landmark_comparison.png) |
 
 | Property | Original video | Landmark representation |
 |---|---|---|
@@ -314,15 +314,15 @@ It measures:
 
 Reserved spaces for notebook images:
 
-<!-- Add class-balance chart here. -->
+![Class balance](docs/images/class_balance.png)
 
 **Class balance**
 
-<!-- Add frame-count chart here. -->
+![Frame-count distribution](docs/images/frame_distribution.png)
 
 **Frame-count distribution**
 
-<!-- Add detection-success chart here. -->
+<!-- Add landmark detection-success chart here. -->
 
 **Landmark detection success**
 
@@ -490,3 +490,30 @@ The current results show that structured pose and hand movement can support Sinh
 ## Dataset attribution
 
 Add the official SSL400 citation, dataset license, and project license here before public release.
+
+## README asset generation
+
+Generate the charts and copy the latest evaluation outputs into `docs/images/`:
+
+```bash
+venv/bin/python tools/generate_readme_assets.py
+```
+
+This creates:
+
+- `docs/images/class_balance.png`
+- `docs/images/frame_distribution.png`
+- `docs/images/confusion_matrix.png`
+- `docs/images/classification_report.csv`
+
+To capture the camera/model comparison image, run:
+
+```bash
+venv/bin/python tools/capture_camera_landmark_comparison.py
+```
+
+Press `S` to save a side-by-side image showing the camera view and the detected landmark view. It is saved as:
+
+```text
+docs/images/camera_landmark_comparison.png
+```
