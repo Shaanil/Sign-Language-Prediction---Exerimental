@@ -1,4 +1,4 @@
-# Sign Language
+# Sign Language Prediction
 
 > **A landmark-based AI system for recognizing Sinhala Sign Language from video.**
 >
@@ -34,14 +34,14 @@ Position + motion features
   ↓
 LSTM neural network
   ↓
-Predicted Sinhala sign
+Predicted  Sign
 ```
 
 ---
 
 ## Current achievement
 
-The current controlled experiment uses 10 Sinhala sign classes and 40 videos per class.
+The current controlled experiment uses 10  classes and 40 videos per class.
 
 | Metric | Result |
 |---|---:|
@@ -59,8 +59,6 @@ The result is substantially above random guessing and demonstrates that the land
 ---
 
 ## Why this project is interesting
-
-Most of the difficult work is not inside the final neural-network layer. It is in designing a trustworthy path from video to learning data.
 
 This project investigates:
 
