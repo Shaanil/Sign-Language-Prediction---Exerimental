@@ -1,12 +1,10 @@
-# Project S.I.G.N.
-
-## Sinhala Intelligent Gesture Network
+# Sign Language
 
 > **A landmark-based AI system for recognizing Sinhala Sign Language from video.**
 >
 > From raw video to structured movement, from structured movement to meaning.
 
-Project S.I.G.N. is an experimental Sinhala Sign Language recognition system built as an end-to-end machine-learning prototype. It combines MediaPipe pose and hand tracking, temporal feature engineering, a stacked LSTM classifier, and a Flask/webcam interface.
+Sign Language is an experimental Sinhala Sign Language recognition system built as an end-to-end machine-learning prototype. It combines MediaPipe pose and hand tracking, temporal feature engineering, a stacked LSTM classifier, and a Flask/webcam interface.
 
 The goal is simple: convert human signing into a form a computer can understand while keeping the system lightweight, explainable, and reproducible.
 
@@ -23,7 +21,7 @@ Sign language is not a collection of still images. Meaning is carried through:
 - Timing
 - The relationship between consecutive frames
 
-Project S.I.G.N. models a sign as a short movement sequence rather than a single image.
+The system models a sign as a short movement sequence rather than a single image.
 
 ```text
 Video
@@ -78,6 +76,8 @@ This project investigates:
 ## Dataset
 
 The project uses the SSL400 Dynamic Sri Lankan Sign Language dataset.
+
+SSL400 is a video dataset of Sinhala/Sri Lankan signs organized into named sign classes such as greetings, actions, objects, colors, people, and everyday expressions. Each class contains short signing videos performed by signers, making the dataset suitable for learning both hand configuration and movement over time. The project uses the original RGB videos as input and extracts pose and hand landmarks from them.
 
 ```text
 Dataset/Dataset - Original/
@@ -479,7 +479,7 @@ venv/bin/python server.py
 
 ## Final perspective
 
-Project S.I.G.N. is not presented as a finished translator. It is a measured, evolving prototype that demonstrates a complete path from video capture to temporal sign classification.
+This project is not presented as a finished translator. It is a measured, evolving prototype that demonstrates a complete path from video capture to temporal sign classification.
 
 The current results show that structured pose and hand movement can support Sinhala Sign Language recognition. The remaining challenge is not simply making the network larger—it is understanding the language of movement well enough to represent subtle differences between signs.
 
