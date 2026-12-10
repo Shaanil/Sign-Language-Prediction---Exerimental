@@ -20,6 +20,7 @@ WINDOW_SIZE = 30
 VIDEOS_PER_CLASS = 40
 MAX_CLASSES = 10
 LANDMARK_FEATURES = 225
+USE_NORMALIZATION = False
 VIDEO_EXTENSIONS = {".mp4", ".mov", ".avi", ".mkv", ".webm"}
 
 
@@ -202,8 +203,8 @@ def main():
                 indices = np.linspace(0, len(frames) - 1, WINDOW_SIZE).astype(int)
                 sequence = [frames[index] for index in indices]
 
-            normalized = normalize_features(sequence)
-            sequences.append(add_motion_features(normalized))
+            base_sequence = normalize_features(sequence) if USE_NORMALIZATION else sequence
+            sequences.append(add_motion_features(base_sequence))
             targets.append(label_to_id[video_path.parent.name])
             print(f"Processed: {video_path}")
 
