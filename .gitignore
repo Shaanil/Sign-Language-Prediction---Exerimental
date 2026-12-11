@@ -190,5 +190,8 @@ Dataset - MP - CSV-HOLISTIC/
 .project-memory/
 .mplconfig/
 
+# Regenerable processed arrays
+data/processed/
+
 # macOS metadata
 .DS_Store

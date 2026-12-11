@@ -14,6 +14,7 @@ from mediapipe.tasks.python import vision
 # MediaPipe videos, which are not reliable inputs for running landmark
 # detection again.
 DATASET_DIR = Path("Dataset/Dataset - Original")
+PROCESSED_DIR = Path("data/processed")
 POSE_MODEL = Path("models/pose_landmarker_lite.task")
 HAND_MODEL = Path("models/hand_landmarker.task")
 WINDOW_SIZE = 30
@@ -215,8 +216,9 @@ def main():
     X = np.asarray(sequences, dtype=np.float32)[order]
     y = np.asarray(targets, dtype=np.int64)[order]
 
-    np.save("X_data.npy", X)
-    np.save("y_data.npy", y)
+    PROCESSED_DIR.mkdir(parents=True, exist_ok=True)
+    np.save(PROCESSED_DIR / "X_data.npy", X)
+    np.save(PROCESSED_DIR / "y_data.npy", y)
     with open("labels.json", "w", encoding="utf-8") as file:
         json.dump({str(i): label for label, i in label_to_id.items()}, file, indent=2)
 

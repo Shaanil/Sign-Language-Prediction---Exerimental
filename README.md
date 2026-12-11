@@ -343,7 +343,7 @@ POST /predict
   ↓
 Flask backend
   ↓
-ssl_model.keras
+models/trained_model.keras
   ↓
 Predicted sign + confidence
 ```
@@ -367,7 +367,7 @@ POST http://localhost:5005/predict
 ### Install dependencies
 
 ```bash
-venv/bin/pip install numpy pandas opencv-python mediapipe tensorflow scikit-learn matplotlib kagglehub jupyter
+venv/bin/pip install -r requirements.txt
 ```
 
 ### Required MediaPipe models
@@ -401,15 +401,23 @@ venv/bin/python train.py
 Generated evaluation files:
 
 ```text
-ssl_model.keras
-classification_report.csv
-confusion_matrix.png
+models/trained_model.keras
+docs/classification_report.csv
+docs/confusion_matrix.png
 ```
 
 ### Start prediction
 
 ```bash
 venv/bin/python server.py
+```
+
+### Simple Streamlit webcam demo
+
+The simplest live interface is the Streamlit page. It captures webcam frames, extracts the same pose-and-hand features used during training, and displays the predicted sign directly on the video stream.
+
+```bash
+venv/bin/streamlit run app.py
 ```
 
 ---
@@ -421,13 +429,14 @@ venv/bin/python server.py
 | `preprocess.py` | Selects videos and extracts landmark/motion features |
 | `train.py` | Trains and evaluates the LSTM model |
 | `server.py` | Flask prediction API |
+| `app.py` | Simple Streamlit webcam prediction page |
 | `index.html` | Browser interface |
 | `app.js` | Webcam capture and API communication |
 | `ssl400_dataset_analysis.ipynb` | Dataset analysis notebook |
-| `ssl_model.keras` | Saved trained model |
+| `models/trained_model.keras` | Saved trained model |
 | `labels.json` | Class-label mapping |
-| `classification_report.csv` | Per-class test metrics |
-| `confusion_matrix.png` | Test-set confusion matrix |
+| `docs/classification_report.csv` | Per-class test metrics |
+| `docs/confusion_matrix.png` | Test-set confusion matrix |
 | `Dataset/` | Dataset files |
 | `models/` | MediaPipe task models |
 

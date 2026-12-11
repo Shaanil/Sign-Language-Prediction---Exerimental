@@ -9,11 +9,13 @@ import matplotlib.pyplot as plt
 import pandas as pd
 import json
 import os
+from pathlib import Path
 
-X_DATA = "X_data.npy"
-Y_DATA = "y_data.npy"
-MODEL_NAME = "ssl_model.keras"
+X_DATA = "data/processed/X_data.npy"
+Y_DATA = "data/processed/y_data.npy"
+MODEL_NAME = "models/trained_model.keras"
 LABELS_JSON = "labels.json"
+REPORT_DIR = Path("docs")
 
 def main():
     # Load data
@@ -86,6 +88,8 @@ def main():
     )
 
     # Save model
+    REPORT_DIR.mkdir(parents=True, exist_ok=True)
+    Path(MODEL_NAME).parent.mkdir(parents=True, exist_ok=True)
     model.save(MODEL_NAME)
     print(f"Model saved to {MODEL_NAME}")
 
@@ -115,7 +119,7 @@ def main():
         output_dict=True,
         zero_division=0,
     )
-    pd.DataFrame(report).transpose().to_csv("classification_report.csv")
+    pd.DataFrame(report).transpose().to_csv(REPORT_DIR / "classification_report.csv")
 
     matrix = confusion_matrix(y_true, y_pred, labels=np.arange(num_classes))
     display = ConfusionMatrixDisplay(confusion_matrix=matrix, display_labels=class_names)
@@ -123,9 +127,9 @@ def main():
     display.plot(ax=axis, xticks_rotation="vertical", colorbar=False)
     axis.set_title("Test-set confusion matrix")
     figure.tight_layout()
-    figure.savefig("confusion_matrix.png", dpi=200)
+    figure.savefig(REPORT_DIR / "confusion_matrix.png", dpi=200)
     plt.close(figure)
-    print("Saved classification_report.csv and confusion_matrix.png")
+    print("Saved docs/classification_report.csv and docs/confusion_matrix.png")
 
 if __name__ == "__main__":
     main()
